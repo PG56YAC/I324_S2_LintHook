@@ -25,6 +25,31 @@ const QUIZ = {
 // Renvoie la forme de la réponse qui correspond (ou null)
 const quizJuste = (q, v) => (v ? [v, 'npm ' + v, String(v).replace(/[).]/g, '')].find((x) => QUIZ[q].includes(empreinte(x))) || null : null);
 
+// Réponse fausse : dire l'écart précis, sans donner la bonne réponse
+function presque(q, v) {
+    const n = normaliser(v).replace(/^npm /, '');
+    if (q === 'q1') {
+        if (!/^\d+$/.test(n)) return 'Répondez par un nombre.';
+        if (Number(n) === 10) return 'Vous avez compté les deux listes. On demande seulement `devDependencies`.';
+        return 'Ce n\'est pas le bon nombre. Comptez les lignes entre les accolades de `devDependencies`, sans `dependencies`.';
+    }
+    if (q === 'q2') {
+        const l = n.replace(/[^a-d]/g, '');
+        if (l.length !== 1) return 'Répondez par une seule lettre : a, b, c ou d.';
+        return ({
+            a: 'Ce serait le cas sans le `^` : `"eslint": "10.14.0"`. Le `^` autorise davantage.',
+            c: 'Le `^` ne laisse jamais passer une nouvelle version MAJEURE : 11.0.0 peut casser le code.',
+            d: 'npm ne prend jamais « la toute dernière » sans limite : le `^` fixe une borne.',
+        })[l] || 'Relisez les quatre propositions.';
+    }
+    if (q === 'q3') {
+        if (/^(install|i)\b/.test(n)) return '`npm install` peut mettre à jour `package-lock.json`. On cherche la commande qui l\'utilise tel quel, sans jamais rien changer.';
+        if (/update/.test(n)) return '`npm update` fait justement l\'inverse : il met à jour.';
+        return 'Une commande de deux lettres après `npm`, très utilisée dans les pipelines.';
+    }
+    return '';
+}
+
 // L'explication qui suit le quiz donne les réponses : elle est chiffrée, seules les bonnes réponses permettent de la lire
 const BILANS = [
     "wQNVfSF8KIt6gchPBXv+thrG8mh9lxXao9Frwdpzqeh6Q8X1dQD/19pNo6hcJ6E/O+sohW7LNFki94VUgoB/MnluJ2AvLZKVZQGRN4YlSbDiAUkUj2QR70HBJ6E+i/tI1+2COHuAAaB2vHRRfzkM1CXGhDlqCEdjtTR2HyIz8HZrxSQGDd8WX1Ro+3pnm+26aXY524y6uMzGBEppRts7eT43ZYDhcyVfhulovrVW3q+lIeu/IzByQlZOerjHc7n1R85Qbnqct5Kdcao1l7qR8df/5wxz8aoUBWKyRS4CEwMT/bHoH0cDKtZ82l1B2CQ9QcS6aVuRyVRRRVMIiAGC1DAI2vHIKVwzQ2OMb7WQBvrK+qmPq3IQwCVNCf77ZXq7XtKlw6O8Qt7QVtq/KGZDLlWVzx4klVrJ7qx/6fQDmD8MuhAuZaUnyXNUO4QBlb+7FDUpjRDba/0JXjEFTmBavOB32RwiDRLPQAGPCvoqNQCs6b/R14FU7YsSty1J8zpaVN7T76rEKNdvT13VQEpBHYGawffnggbN5gXT7W+wv/xYH/TcxRFX8M+GxC3ErMyavXlwZFKbmK8TsjmEjLCg9UNANUJ1RmqkrsenFHXNxHFftay2qoHVzUfRFP16SDtcYUO4frpIOMS2Uk9xWWrlsJTyERZWX/kjomQsPfesz4ArtPQKKuWMIMfWKWeSfgX47NpD9npmMXt9a9MGhoUI3FJ9ipzaqrxXpWLEGlgNQCsanJW5ME9s551lIUau5mjCMwTyoJDXYJdrDj9Pr2ShbWyL+SLVwAA0vckt9y/wBH4V/J8wodwwrbaP8dzSSHgO/Pi/y4dS3GYKZgW4xctzn5HZ3bYoQziikcpq4CfGSk7RX2lj42BORPSdtiW0HVztbhLEQe8SXB3gpNCpbRTSJgTXmsns0ilPoA1XY+ZkHwBOwjGZTnT527+YLvGCbHjfhKQIwxMN8Jiuau5AQ0qG84Ptm0tZjA=="
@@ -119,10 +144,7 @@ const MISSIONS = [
             const r = c.reponses || {};
             const faux = ['q1', 'q2', 'q3'].filter((q) => !quizJuste(q, r[q]));
             if (!faux.length) { c.secretQuiz = ['q1', 'q2', 'q3'].map((q) => normaliser(quizJuste(q, r[q]))).join('|'); return { ok: true }; }
-            const vides = faux.filter((q) => !r[q]);
-            return { ok: false, aide: vides.length === faux.length ? `Il manque une réponse sur la ligne ${vides.map((q) => '`' + q + ':`').join(', ')}.`
-                : `${faux.length === 1 ? 'La réponse' : 'Les réponses'} ${faux.map((q) => '`' + q + '`').join(', ')} ${faux.length === 1 ? 'n\'est pas juste' : 'ne sont pas justes'}.`
-                + (faux.includes('q3') ? ' Pour q3 : une commande de deux lettres après `npm`, très utilisée dans les pipelines.' : '') };
+            return { ok: false, aide: faux.map((q) => (r[q] ? `\`${q}\` : vous avez écrit « ${r[q]} ». ${presque(q, r[q])}` : `La ligne \`${q}:\` est vide.`)).join('\n\n') };
         },
         bilan: (c) => dechiffrer(0, c.secretQuiz),
     },
